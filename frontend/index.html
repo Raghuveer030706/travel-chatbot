@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel Itinerary Planner</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.0.0/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .markdown-content h1 {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin: 15px 0 10px 0;
+            color: #000;
+        }
+        .markdown-content h2 {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 12px 0 8px 0;
+            color: #000;
+        }
+        .markdown-content h3 {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin: 10px 0 6px 0;
+            color: #000;
+        }
+        .markdown-content p {
+            margin: 8px 0;
+            line-height: 1.5;
+        }
+        .markdown-content ul, .markdown-content ol {
+            margin-left: 20px;
+            margin-bottom: 10px;
+        }
+        .markdown-content li {
+            margin: 5px 0;
+            line-height: 1.5;
+        }
+        .markdown-content strong {
+            font-weight: bold;
+        }
+        .markdown-content em {
+            font-style: italic;
+        }
+        .markdown-content code {
+            background-color: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .markdown-content pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .markdown-content blockquote {
+            border-left: 4px solid #007AFF;
+            padding-left: 10px;
+            margin: 10px 0;
+            color: #666;
+        }
+        .markdown-content a {
+            color: #007AFF;
+            text-decoration: none;
+        }
+        .markdown-content a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        function TravelChatbot() {
+          const [messages, setMessages] = React.useState([
+            {
+              role: 'assistant',
+              content: '👋 Welcome to the Travel Itinerary Planner! I specialize in creating personalized travel itineraries for destinations across the United States. Tell me about your dream trip - where would you like to go, how many days do you have, and what\'s your budget?'
+            }
+          ]);
+          const [inputValue, setInputValue] = React.useState('');
+          const [loading, setLoading] = React.useState(false);
+          const [sessionInfo, setSessionInfo] = React.useState(null);
+          const [userId] = React.useState(`user-${Date.now()}`);
+          const [apiEndpoint] = React.useState('https://y7zzkmd8i8.execute-api.us-east-1.amazonaws.com/dev');
+          const messagesEndRef = React.useRef(null);
+
+          const scrollToBottom = () => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          };
+
+          React.useEffect(() => {
+            scrollToBottom();
+          }, [messages]);
+
+          const markdownToHtml = (markdown) => {
+            return marked.parse(markdown);
+          };
+
+          const sendMessage = async () => {
+            if (!inputValue.trim()) return;
+
+            const userMessage = inputValue;
+            setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+            setInputValue('');
+            setLoading(true);
+
+            try {
+              const response = await fetch(apiEndpoint, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  query: userMessage,
+                  user_id: userId,
+                  use_context: true
+                })
+              });
+
+              if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+              }
+
+              const data = await response.json();
+
+              if (data.statusCode === 200) {
+                const body = typeof data.body === 'string' ? JSON.parse(data.body) : data.body;
+                
+                setMessages(prev => [...prev, { 
+                  role: 'assistant', 
+                  content: body.response 
+                }]);
+
+                if (body.metadata) {
+                  setSessionInfo({
+                    previousSessions: body.metadata.previous_sessions,
+                    learnedPreferences: body.metadata.learned_preferences,
+                    sessionSaved: body.session_saved
+                  });
+                }
+              } else {
+                const body = typeof data.body === 'string' ? JSON.parse(data.body) : data.body;
+                setMessages(prev => [...prev, {
+                  role: 'assistant',
+                  content: `❌ Error: ${body.error || 'Failed to get response'}`
+                }]);
+              }
+            } catch (error) {
+              setMessages(prev => [...prev, {
+                role: 'assistant',
+                content: `❌ Error connecting to API: ${error.message}`
+              }]);
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          const handleKeyPress = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              sendMessage();
+            }
+          };
+
+          const styles = {
+            container: {
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100vh',
+              backgroundColor: '#F5F5F5',
+              fontFamily: 'inherit'
+            },
+            header: {
+              backgroundColor: '#007AFF',
+              color: 'white',
+              padding: '20px',
+              textAlign: 'center'
+            },
+            title: {
+              margin: '0 0 10px 0',
+              fontSize: '28px',
+              fontWeight: 'bold'
+            },
+            subtitle: {
+              margin: '0',
+              fontSize: '14px',
+              opacity: 0.9
+            },
+            sessionInfo: {
+              display: 'flex',
+              gap: '15px',
+              padding: '12px 20px',
+              backgroundColor: '#E7F3FF',
+              borderBottom: '1px solid #B3D9FF',
+              fontSize: '13px',
+              flexWrap: 'wrap'
+            },
+            infoItem: {
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px'
+            },
+            messagesContainer: {
+              flex: 1,
+              overflowY: 'auto',
+              padding: '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            },
+            messageWrapper: {
+              display: 'flex',
+              marginBottom: '10px'
+            },
+            message: {
+              maxWidth: '85%',
+              padding: '12px 16px',
+              borderRadius: '12px',
+              wordWrap: 'break-word',
+              lineHeight: '1.4'
+            },
+            inputContainer: {
+              padding: '20px',
+              backgroundColor: 'white',
+              borderTop: '1px solid #ddd',
+              display: 'flex',
+              gap: '10px'
+            },
+            input: {
+              flex: 1,
+              padding: '12px',
+              border: '1px solid #ddd',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontFamily: 'inherit',
+              resize: 'none',
+              minHeight: '60px'
+            },
+            button: {
+              padding: '12px 24px',
+              backgroundColor: '#007AFF',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              height: 'fit-content'
+            },
+            footer: {
+              padding: '12px 20px',
+              backgroundColor: '#F0F0F0',
+              borderTop: '1px solid #ddd',
+              fontSize: '12px',
+              color: '#666'
+            }
+          };
+
+          return (
+            <div style={styles.container}>
+              <div style={styles.header}>
+                <h1 style={styles.title}>🗺️ Travel Itinerary Planner</h1>
+                <p style={styles.subtitle}>AI-powered personalized US travel planning</p>
+              </div>
+
+              {sessionInfo && (
+                <div style={styles.sessionInfo}>
+                  <div style={styles.infoItem}>
+                    📊 Sessions: {sessionInfo.previousSessions}
+                  </div>
+                  {sessionInfo.learnedPreferences && Object.keys(sessionInfo.learnedPreferences).length > 0 && (
+                    <div style={styles.infoItem}>
+                      🎯 Preferences learned
+                    </div>
+                  )}
+                  {sessionInfo.sessionSaved && (
+                    <div style={styles.infoItem}>
+                      💾 Session saved
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={styles.messagesContainer}>
+                {messages.map((msg, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      ...styles.messageWrapper,
+                      justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start'
+                    }}
+                  >
+                    <div
+                      style={{
+                        ...styles.message,
+                        backgroundColor: msg.role === 'user' ? '#007AFF' : '#E9ECEF',
+                        color: msg.role === 'user' ? 'white' : '#000'
+                      }}
+                    >
+                      {msg.role === 'assistant' ? (
+                        <div 
+                          className="markdown-content"
+                          dangerouslySetInnerHTML={{__html: markdownToHtml(msg.content)}} 
+                        />
+                      ) : (
+                        msg.content
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {loading && (
+                  <div style={styles.messageWrapper}>
+                    <div style={{...styles.message, backgroundColor: '#E9ECEF'}}>
+                      ⏳ Generating itinerary...
+                    </div>
+                  </div>
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              <div style={styles.inputContainer}>
+                <textarea
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Ask about a trip to any US destination... (e.g., 'Plan a 5-day trip to Hawaii with $2000 budget')"
+                  style={styles.input}
+                  disabled={loading}
+                />
+                <button
+                  onClick={sendMessage}
+                  disabled={loading || !inputValue.trim()}
+                  style={{
+                    ...styles.button,
+                    opacity: loading || !inputValue.trim() ? 0.5 : 1,
+                    cursor: loading || !inputValue.trim() ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  {loading ? '⏳ Generating...' : '📤 Send'}
+                </button>
+              </div>
+
+              <div style={styles.footer}>
+                <p>🛡️ Guardrails: Only US travel • No politics/illegal • Safe & secure</p>
+                <p>💾 Sessions: Last 3 sessions remembered • Your preferences learned</p>
+              </div>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<TravelChatbot />);
+    </script>
+</body>
+</html>

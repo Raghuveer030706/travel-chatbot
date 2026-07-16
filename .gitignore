@@ -1,0 +1,46 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# API Keys and secrets
+*.key
+*.pem
+credentials.json
+
+# AWS deployment
+deploy/
+deploy_fresh/
+lambda-function.zip
+
+# Dependencies
+venv/
+node_modules/
+__pycache__/
+*.pyc
+.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+
+# Logs
+*.log
+
+# Local files
+quick_test.py
+test_chatbot.sh
+test_chatbot.py
+test_apis.py
